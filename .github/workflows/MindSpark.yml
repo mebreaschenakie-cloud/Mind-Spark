@@ -1,0 +1,98 @@
+name: Build MindSpark APK (Auto-Versioned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and unpack kit zip
+        run: |
+          find . -maxdepth 4 -name "*.zip" -not -path "./.git/*" | while read -r z; do
+            echo "Extracting $z..."
+            unzip -o "$z"
+          done
+          if [ ! -f "package.json" ]; then
+            PJ=$(find . -maxdepth 4 -name "package.json" -not -path "./node_modules/*" | head -n 1)
+            if [ -n "$PJ" ]; then
+              DIR=$(dirname "$PJ")
+              cp -rf "$DIR"/* .
+            else
+              exit 1
+            fi
+          fi
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Read App Version
+        id: ver
+        run: |
+          SHORT_VER=$(node -p "const p=require('./package.json').version.split('.'); p[2]==='0'?p[0]+'.'+p[1]:p.join('.')")
+          CODE=$(node -p "const p=require('./package.json').version.split('.').map(Number); p[0]*10+p[1]")
+          echo "short=$SHORT_VER" >> $GITHUB_OUTPUT
+          echo "code=$CODE" >> $GITHUB_OUTPUT
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Accept pre-installed Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Add Android platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: Enable Biometric Permission & Set App Version
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q "USE_BIOMETRIC" "$MANIFEST"; then
+            sed -i 's|<application|<uses-permission android:name="android.permission.USE_BIOMETRIC" />\n    <application|' "$MANIFEST"
+          fi
+          GRADLE="android/app/build.gradle"
+          sed -i 's/versionCode [0-9]*/versionCode ${{ steps.ver.outputs.code }}/' "$GRADLE"
+          sed -i 's/versionName "[^"]*"/versionName "${{ steps.ver.outputs.short }}"/' "$GRADLE"
+
+      - name: Copy MindSpark launcher icons
+        run: |
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$dir"
+            cp www/icon-192.png "android/app/src/main/res/$dir/ic_launcher.png"
+            cp www/icon-192.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+            cp www/icon-192.png "android/app/src/main/res/$dir/ic_launcher_foreground.png"
+          done
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build Versioned Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk "MindSpark-v${{ steps.ver.outputs.short }}.apk"
+
+      - name: Save APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MindSpark-v${{ steps.ver.outputs.short }}
+          path: MindSpark-v${{ steps.ver.outputs.short }}.apk
+          retention-days: 30
