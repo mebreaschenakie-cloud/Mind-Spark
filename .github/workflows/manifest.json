@@ -1,0 +1,32 @@
+{
+  "name": "MindSpark",
+  "short_name": "MindSpark",
+  "version": "1.8",
+  "description": "Self-help coach, daily learning & Year-End Boom Book. \u00a9 2027 Mebre. Installable on Android, iPhone & PC.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#312e81",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "id": "./",
+  "scope": "./",
+  "categories": [
+    "education",
+    "lifestyle",
+    "productivity"
+  ]
+}

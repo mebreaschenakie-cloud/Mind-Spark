@@ -1,0 +1,11 @@
+{
+  "appId": "com.mebre.mindspark",
+  "appName": "MindSpark",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#faf8f5"
+  }
+}
