@@ -1,0 +1,47 @@
+name: Deploy Installable PWA (Android, iPhone & PC)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unzip kit (if present)
+        run: |
+          if [ ! -f www/index.html ]; then
+            ZIP=$(ls -1 *.zip 2>/dev/null | sort -V | tail -n 1 || true)
+            if [ -n "$ZIP" ]; then
+              echo "Extracting $ZIP..."
+              unzip -o "$ZIP" -d .
+            fi
+          fi
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload app shell (www/)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './www'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
